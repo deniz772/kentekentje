@@ -1,6 +1,6 @@
 # kentekentje
 
-Typ een Nederlands kenteken en zie meteen de APK (met het aantal dagen), brandstof, leeftijd, merk en model. Onder **Meer gegevens** staan ook eigendom, motor en verbruik, maten, prijs en gebreken bij eerdere APK-keuringen.
+Typ een Nederlands kenteken en zie meteen de APK (met het aantal dagen), brandstof, leeftijd, merk en model. Daaronder staan ook eigendom, motor en verbruik, maten, prijs en gebreken bij eerdere APK-keuringen.
 
 Gewone statische bestanden: geen server, geen sleutel, geen bouwstap. Zet de inhoud van deze map in de hoofdmap van een GitHub-repository en zet GitHub Pages aan voor die map. Open daarna de pagina in Safari en kies Deel → Zet op beginscherm.
 

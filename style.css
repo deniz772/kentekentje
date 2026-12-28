@@ -150,15 +150,6 @@ a { color: var(--accent); text-decoration: none; }
 .note.soon { background: var(--soon-bg); color: var(--soon); box-shadow: none; }
 .note.now { background: var(--now-bg); color: var(--now); box-shadow: none; }
 
-.facts { flex: none; margin-top: 12px; padding: 4px 0; border-radius: 30px; background: var(--card); box-shadow: var(--shadow); }
-.fact { position: relative; width: 100%; display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 6px 22px; }
-.fact + .fact::before { content: ""; position: absolute; left: 22px; right: 22px; top: 0; height: 1px; background: var(--separator); }
-.fact-icon { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--tint); color: var(--accent); }
-.fact-icon svg { width: 21px; height: 21px; }
-.fact-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 18px; }
-.fact-text b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
-.fact-text small { font-size: 13px; color: var(--secondary); }
-.fact-value { flex: 0 1 auto; font-size: 15px; font-weight: 700; line-height: 1.2; text-align: right; }
 
 .pills { flex: none; display: flex; gap: 10px; overflow-x: auto; margin: 0 -20px; padding: 14px 20px; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 20px; }
 .pills::-webkit-scrollbar { display: none; }
@@ -203,20 +194,35 @@ a { color: var(--accent); text-decoration: none; }
 .small .condition { margin-top: 5px; font-size: 20px; }
 .small .minmax { font-size: 14px; }
 .small .pills { padding-block: 11px; }
-.small .fact { min-height: 50px; padding-inline: 20px; }
 @media (max-width: 350px) { .plate input { font-size: 28px; } .small .plate input { font-size: 27px; } .now-card, .small .now-card { --m: 104px; } }
 
-/* ---------- Meer gegevens ---------- */
+/* ---------- A car: the small APK card and all its details ---------- */
 
-.more-button .chevron { flex: none; width: 9px; color: var(--tertiary); transform: rotate(90deg); transition: transform .2s; }
-.more-button[aria-expanded="true"] .chevron { transform: rotate(-90deg); }
-#more .row > span:first-child { min-width: 0; }
-#more .row-value { font-weight: 600; color: var(--text); }
-#more .row-value.plain { font-weight: 400; color: var(--secondary); text-align: left; }
-#more .section-title { margin-top: 16px; }
-.again { flex: none; min-height: 44px; margin: -10px 0; color: var(--accent); font-weight: 600; }
-.row.test { display: block; }
-.row.test ul { margin: 2px 0 0; padding-left: 18px; font-size: 15px; color: var(--secondary); }
+.now-card.compact, .small .now-card.compact { flex: none; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; min-height: 88px; margin-top: 10px; padding: 8px 20px; border-radius: 26px; --m: 74px; }
+.now-card.compact > :not(.mascot) { max-width: none; }
+.compact .mascot { right: 16px; }
+.compact .big-number, .small .compact .big-number { flex: none; font-size: 50px; }
+.compact .big-number.d4, .small .compact .big-number.d4 { font-size: 40px; } .compact .big-number.d5, .small .compact .big-number.d5 { font-size: 34px; }
+.compact .apk-text { flex: 1; min-width: 0; padding-right: 86px; }
+.compact .condition, .small .compact .condition { margin: 0; font-size: 16px; line-height: 1.2; }
+.compact .minmax, .small .compact .minmax { margin: 2px 0 0; font-size: 13px; line-height: 1.25; }
+.compact ~ .note { margin-top: 8px; padding-block: 6px; min-height: 38px; font-size: 13px; }
+
+.sheet { flex: none; margin-top: 8px; padding: 10px 18px 11px; border-radius: 26px; background: var(--card); box-shadow: var(--shadow); }
+#answer:has(.compact) { flex: none !important; }
+.sheet h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 0 0 6px; font-size: 16px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+.sheet h2 small { font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--secondary); }
+.cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; margin: 0; }
+.cells dt { font-size: 12px; line-height: 15px; color: var(--secondary); white-space: nowrap; }
+.cells dd { margin: 0; font-size: 14px; line-height: 17px; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.cells dd:is(.good, .soon, .now) { width: max-content; max-width: 100%; margin-left: -1px; padding: 0 8px; border-radius: 9px; font-size: 13px; }
+.cells .good { background: var(--good-bg); color: var(--good); } .cells .soon { background: var(--soon-bg); color: var(--soon); } .cells .now { background: var(--now-bg); color: var(--now); }
+.tests h2 { margin-bottom: 3px; }
+.tests p { margin: 0; font-size: 13px; color: var(--secondary); }
+.tests button { min-height: 44px; margin: -14px 0; padding: 0 8px; color: var(--accent); font-weight: 600; }
+.tests ul { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 17px; }
+.tests li { display: flex; gap: 10px; } .tests li + li { margin-top: 4px; }
+.tests li b { flex: none; width: 78px; font-weight: 600; } .tests li span { min-width: 0; color: var(--secondary); }
 
 /* ---------- Dark blue, as the strip on the plate: the bars and the APK ---------- */
 

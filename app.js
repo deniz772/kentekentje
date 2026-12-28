@@ -1,14 +1,14 @@
 /* kentekentje: type a Dutch number plate and see the APK, the fuel, the age, the make and the model.
-   "Meer gegevens" unfolds the rest: ownership, engine, sizes and what was found at earlier APK tests.
+   Below that, in a compact grid: the state, ownership, engine, sizes and what was found at earlier APK tests.
    Data: RDW open data (opendata.rdw.nl), free, no key and no server in between.
      m9d7-ebf2  Gekentekende_voertuigen            one row per plate
      8ys7-d773  Gekentekende_voertuigen_brandstof  one row per plate and fuel
-     a34c-vvps  Geconstateerde_Gebreken            one row per defect found at a test (only when unfolded)
+     a34c-vvps  Geconstateerde_Gebreken            one row per defect found at a test
      hx2c-gt7k  Gebreken                           what the number of a defect means
    Only the plate goes to the RDW. The plates you looked at stay on the phone (localStorage). */
 (function () {
   'use strict';
-  const VERSION = '1.2';
+  const VERSION = '1.3';
   const DEMO = window.KENTEKENTJE_DEMO || null; // set only in the preview build
   const API = 'https://opendata.rdw.nl/resource/';
   const TIMEOUT = 12000;
@@ -24,7 +24,6 @@
     recent: LS.get('recent', []),  // cars, the last one you looked at first
     plate: '',                     // what is in the field, without dashes
     car: null,                     // the car on screen
-    more: LS.get('more', false) === true, // is "Meer gegevens" unfolded
     defects: '',                   // '', 'busy' or 'failed': asking for the defects of this car
     busy: false,
     problem: null,                 // { kind, text }: why there is no (new) answer
@@ -125,57 +124,58 @@
     return { ...s, mood: n < 15 ? 'now' : 'soon', level: n < 15 ? 'now' : 'soon', note: 'APK bijna verlopen. Nu keuren kan al, de datum schuift dan niet naar voren.' };
   }
 
-  /** What you want to know at once, also when "Meer gegevens" is folded. */
+  /** For a screen reader: what the coloured labels in the grid say. */
   function warningsOf(c) {
     const m = c.more || {}, list = [];
-    if (m.wam_verzekerd === 'Nee' && !/aanh|oplegger/i.test(c.type)) list.push(['now', 'Volgens de RDW is dit voertuig niet verzekerd (WAM).']);
-    if (m.openstaande_terugroepactie_indicator === 'Ja') list.push(['soon', 'Er staat een terugroepactie open. Vraag ernaar bij de dealer.']);
-    if (m.tellerstandoordeel === 'Onlogisch') list.push(['soon', 'De tellerstand is onlogisch volgens de RDW.']);
+    if (m.wam_verzekerd === 'Nee' && !/aanh|oplegger/i.test(c.type)) list.push('Volgens de RDW niet verzekerd (WAM).');
+    if (m.openstaande_terugroepactie_indicator === 'Ja') list.push('Er staat een terugroepactie open.');
+    if (m.tellerstandoordeel === 'Onlogisch') list.push('De tellerstand is onlogisch.');
     return list;
   }
   const number = (v, digits = 0) => new Intl.NumberFormat('nl-NL', { maximumFractionDigits: digits }).format(Number(v));
   const unit = (v, u, digits) => (Number(v) > 0 ? `${number(v, digits)} ${u}` : '');
-  /** The groups under "Meer gegevens": [title, [[label, value, level]]]. What the RDW does not know is left out. */
-  function groupsOf(c) {
-    const m = c.more, fuel = m.fuel || [], several = fuel.length > 1;
-    const recall = m.openstaande_terugroepactie_indicator, meter = m.tellerstandoordeel, wam = m.wam_verzekerd;
-    const engine = [];
-    for (const f of fuel) {
-      const electric = f.brandstof_omschrijving === 'Elektriciteit', kind = several ? ` ${electric ? 'elektrisch' : (f.brandstof_omschrijving || '').toLowerCase()}` : '';
+  /** The grid: [label, value, level]. What the RDW does not know is left out. */
+  function cellsOf(c) {
+    const m = c.more || {}, engine = [];
+    const wam = m.wam_verzekerd, recall = m.openstaande_terugroepactie_indicator, meter = m.tellerstandoordeel;
+    for (const f of m.fuel || []) {
+      const electric = f.brandstof_omschrijving === 'Elektriciteit', kind = electric ? 'elektr.' : (f.brandstof_omschrijving || '').toLowerCase();
+      const add = (label, value) => value && engine.push([label, value, kind]);
       const kw = Number((electric && f.netto_max_vermogen_elektrisch) || f.nettomaximumvermogen || f.netto_max_vermogen_elektrisch);
-      if (kw > 0) engine.push([`Vermogen${kind}`, `${number(kw)} kW (${number(kw * 1.35962)} pk)`]);
+      if (kw > 0) add('Vermogen', `${number(kw * 1.35962)} pk, ${number(kw)} kW`);
       if (electric) {
-        engine.push([`Verbruik${kind}`, unit(f.elektrisch_verbruik_enkel_elektrisch_wltp / 10, 'kWh/100 km', 1)], [several ? 'Bereik elektrisch' : 'Bereik', unit(f.actie_radius_enkel_elektrisch_wltp, 'km')]);
+        add('Verbruik', unit(f.elektrisch_verbruik_enkel_elektrisch_wltp / 10, 'kWh/100 km', 1));
+        add('Bereik elektr.', unit(f.actie_radius_enkel_elektrisch_wltp, 'km'));
         continue;
       }
-      const liquid = /^(benzine|diesel|lpg|alcohol)$/i.test(f.brandstof_omschrijving || '');
-      if (liquid) engine.push([`Verbruik${kind}`, unit(f.brandstof_verbruik_gecombineerd_wltp || f.brandstofverbruik_gecombineerd, 'l/100 km', 1)]);
-      engine.push([`CO₂-uitstoot${kind}`, unit(f.emissie_co2_gecombineerd_wltp || f.co2_uitstoot_gecombineerd, 'g/km')]);
+      if (/^(benzine|diesel|lpg|alcohol)$/i.test(f.brandstof_omschrijving || '')) add('Verbruik', unit(f.brandstof_verbruik_gecombineerd_wltp || f.brandstofverbruik_gecombineerd, 'l/100 km', 1));
+      add('CO₂-uitstoot', unit(f.emissie_co2_gecombineerd_wltp || f.co2_uitstoot_gecombineerd, 'g/km'));
       const euro = f.uitlaatemissieniveau || (/^[1-6]$/.test(f.emissiecode_omschrijving || '') ? `EURO ${f.emissiecode_omschrijving}` : '');
-      engine.push([`Emissieklasse${kind}`, euro.replace(/^EURO/, 'Euro')]);
+      add('Emissieklasse', euro.replace(/^EURO/, 'Euro'));
     }
+    // The name of the fuel only where two fuels give the same kind of number.
+    const twice = (label) => engine.filter((e) => e[0] === label).length > 1;
+    engine.sort((a, b) => engine.findIndex((e) => e[0] === a[0]) - engine.findIndex((e) => e[0] === b[0]));
     const size = [m.lengte, m.breedte, m.hoogte_voertuig];
     return [
-      ['Staat', [
-        ['WAM-verzekerd', wam, wam === 'Ja' ? 'good' : wam === 'Nee' ? 'now' : ''],
-        ['Terugroepactie open', recall, recall === 'Nee' ? 'good' : recall === 'Ja' ? 'soon' : ''],
-        ['Tellerstand', meter, meter === 'Logisch' ? 'good' : meter === 'Onlogisch' ? 'soon' : ''],
-        ['Laatste tellerstand gemeld in', m.jaar_laatste_registratie_tellerstand],
-      ]],
-      ['Eigendom', [
-        ['Op naam sinds', m.owner && shortDate(m.owner)],
-        ['In Nederland sinds', m.dutch && m.dutch !== c.first && shortDate(m.dutch)],
-        ['Geëxporteerd', m.export_indicator], ['Taxi', m.taxi_indicator],
-      ]],
-      ['Motor en verbruik', [...engine, ['Cilinderinhoud', unit(m.cilinderinhoud, 'cc')], ['Cilinders', m.aantal_cilinders], ['Energielabel', m.zuinigheidsclassificatie]]],
-      ['Maten en prijs', [
-        ['Carrosserie', m.inrichting && cap(m.inrichting)], ['Zitplaatsen', m.aantal_zitplaatsen], ['Deuren', m.aantal_deuren],
-        ['Leeg gewicht', unit(m.massa_ledig_voertuig, 'kg')], ['Maximaal gewicht', unit(m.toegestane_maximum_massa_voertuig, 'kg')],
-        ['Trekgewicht geremd', unit(m.maximum_trekken_massa_geremd, 'kg')], ['Trekgewicht ongeremd', unit(m.maximum_massa_trekken_ongeremd, 'kg')],
-        ['Lengte × breedte' + (size[2] ? ' × hoogte' : ''), size[0] && size[1] ? `${size.filter(Boolean).map((v) => number(v)).join(' × ')} cm` : ''],
-        ['Catalogusprijs', Number(m.catalogusprijs) > 0 ? `€ ${number(m.catalogusprijs)}` : ''],
-      ]],
-    ].map(([title, rows]) => [title, rows.filter((r) => r[1])]).filter((g) => g[1].length);
+      ['WAM-verzekerd', wam, wam === 'Ja' ? 'good' : wam === 'Nee' && warningsOf(c).length ? 'now' : ''],
+      ['Terugroepactie', recall === 'Ja' ? 'Open' : recall === 'Nee' ? 'Geen' : recall, recall === 'Nee' ? 'good' : recall === 'Ja' ? 'soon' : ''],
+      [m.jaar_laatste_registratie_tellerstand ? `Tellerstand ${m.jaar_laatste_registratie_tellerstand}` : 'Tellerstand', meter, meter === 'Logisch' ? 'good' : meter === 'Onlogisch' ? 'soon' : ''],
+      ['Brandstof', fuelText(c)[0]],
+      ['Leeftijd', c.first ? ageText(c.first) : 'Onbekend'],
+      ['Eerste toelating', c.first && shortDate(c.first)],
+      ['Op naam sinds', m.owner && shortDate(m.owner)],
+      ['In NL sinds', m.dutch && m.dutch !== c.first && shortDate(m.dutch)],
+      ...engine.map(([label, value, kind]) => [twice(label) ? `${label} ${kind}` : label, value]),
+      ['Motor', [unit(m.cilinderinhoud, 'cc'), m.aantal_cilinders && `${m.aantal_cilinders} cil.`].filter(Boolean).join(', ')],
+      ['Energielabel', m.zuinigheidsclassificatie],
+      ['Zitplaatsen', m.aantal_zitplaatsen], ['Deuren', m.aantal_deuren],
+      ['Leeg gewicht', unit(m.massa_ledig_voertuig, 'kg')], ['Max. gewicht', unit(m.toegestane_maximum_massa_voertuig, 'kg')],
+      ['Trekken geremd', unit(m.maximum_trekken_massa_geremd, 'kg')], ['Ongeremd', unit(m.maximum_massa_trekken_ongeremd, 'kg')],
+      [size[2] ? 'L × b × h in cm' : 'L × b in cm', size[0] && size[1] ? size.filter(Boolean).join('×') : ''],
+      ['Catalogusprijs', Number(m.catalogusprijs) > 0 ? `€ ${number(m.catalogusprijs)}` : ''],
+      ['Geëxporteerd', m.export_indicator], ['Taxi', m.taxi_indicator],
+    ].filter((cell) => cell[1]);
   }
 
   // ---------------------------------------------------------------- asking the RDW
@@ -228,10 +228,10 @@
     }
     return [...tests].map(([date, items]) => ({ date, items }));
   }
-  /** Only asked when "Meer gegevens" is unfolded; the car itself never waits for it. */
+  /** Asked after the car is on screen, which never waits for it. */
   async function loadDefects() {
     const c = state.car, mine = run;
-    if (DEMO || !c || !c.more || !state.more || state.defects === 'busy') return;
+    if (DEMO || !c || !c.more || state.defects === 'busy') return;
     state.defects = 'busy';
     render();
     try {
@@ -276,11 +276,6 @@
   const icon = (d, w = 1.9) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const ICON = {
     close: icon('M6 6l12 12M18 6 6 18', 2.6), warning: icon('M12 4 21 19.5H3zM12 10v4.5M12 17v.1', 2), info: icon('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 11v5M12 7.9v.1', 2),
-    car: icon('M4 16.5v-4l1.8-5A2.2 2.2 0 0 1 7.9 6h8.2a2.2 2.2 0 0 1 2.1 1.5l1.8 5v4zM4.5 12h15M6 16.5V19M18 16.5V19M7.5 14.3h.1M16.4 14.3h.1', 2),
-    fuel: icon('M5 20V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v14M3.5 20h12M5 10.5h9M14 13h1.5a1.5 1.5 0 0 1 1.5 1.5V16a1.5 1.5 0 0 0 3 0V9.5L17 6.5', 2),
-    more: icon('M5 7h14M5 12h14M5 17h8', 2),
-    age: icon('M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.3l2.8 1.7', 2),
-    chevron: '<svg class="chevron" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5 6.5 6.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   };
   const STARS = `<svg viewBox="0 0 24 24" aria-hidden="true">${[...Array(12)].map((_, i) => `<circle cx="${(12 + 9 * Math.sin(i * Math.PI / 6)).toFixed(1)}" cy="${(12 - 9 * Math.cos(i * Math.PI / 6)).toFixed(1)}" r="1.5" fill="#FFD34D"/>`).join('')}</svg>`;
   /** The logo: kentekentje in Inter Black, with a little number plate as the dot on the j. */
@@ -294,25 +289,23 @@
 
   // ---------------------------------------------------------------- the tabs
   const coloured = (c) => c.colour || 'GRIJS';
-  const card = (mood, colour, inside) => `<section class="now-card" data-mood="${mood}"><div class="mascot">${figure(mood, colour, true)}</div>${inside}</section>`;
+  const card = (mood, colour, inside, kind = '') => `<section class="now-card ${kind}" data-mood="${mood}"><div class="mascot">${figure(mood, colour, true)}</div>${inside}</section>`;
   const note = (level, text, more = '') => `<div class="note ${level}">${level ? ICON.warning : ICON.info}<span>${esc(text)}</span>${more}</div>`;
   const retry = '<button data-action="retry">Opnieuw</button>';
-  const fact = (ic, title, sub, value = '') => `<div class="fact"><span class="fact-icon">${ic}</span><span class="fact-text"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${value ? `<span class="fact-value">${esc(value)}</span>` : ''}</div>`;
   const pills = (cars) => `<div class="pills">${cars.map((c) => { const a = apkOf(c); return `<button class="pill" data-action="look" data-v="${esc(c.plate)}"><small class="${a.level}">${a.chip === 'geen APK nodig' ? 'geen APK' : a.chip}</small>${figure(a.mood, coloured(c))}<b>${esc(dashed(c.plate))}</b></button>`; }).join('')}</div>`;
   const demoCars = () => DEMO.cars.map((c) => carFrom(c.row, c.fuels));
 
   function answerHTML() {
     const { car: c, problem: p, busy } = state;
     if (c) {
-      const a = apkOf(c), [fuel, fuelSub] = fuelText(c);
+      const a = apkOf(c), m = c.more || {};
       const d = a.number == null ? 0 : String(a.number).length;
-      const about = [c.type, c.colour.toLowerCase()].filter(Boolean).join(', ');
+      const about = [c.type, c.colour.toLowerCase(), (m.inrichting || '').toLowerCase()].filter(Boolean).join(', ');
       return `${DEMO ? note('', 'Voorbeeld met verzonnen gegevens, niet van de RDW.') : ''}
         ${p ? note('', `${p.kind === 'offline' ? 'Je bent offline.' : 'De RDW is nu niet bereikbaar.'} Dit is van ${format(new Date(c.at || 0), { day: 'numeric', month: 'long' })}.`, retry) : ''}
-        ${card(a.mood, coloured(c), `${d ? `<div class="big-number ${d > 2 ? `d${Math.min(d, 5)}` : ''}">${a.number}</div>` : ''}<div class="condition">${a.title}</div><div class="minmax">${a.text}</div>`)}
-        ${a.note ? note(a.level, a.note) : ''}${warningsOf(c).map(([level, text]) => note(level, text)).join('')}
-        <div class="facts">${fact(ICON.car, nameOf(c), about)}${fact(ICON.fuel, 'Brandstof', fuelSub, fuel)}
-          ${c.first ? fact(ICON.age, 'Leeftijd', `Sinds ${shortDate(c.first)}`, ageText(c.first)) : fact(ICON.age, 'Leeftijd', 'Niet bekend bij de RDW', 'Onbekend')}</div>`;
+        ${card(a.mood, coloured(c), `${d ? `<div class="big-number ${d > 2 ? `d${Math.min(d, 5)}` : ''}">${a.number}</div>` : ''}<div class="apk-text"><div class="condition">${a.title}</div><div class="minmax">${a.text}</div></div>`, 'compact')}
+        ${a.note ? note(a.level, a.note) : ''}
+        <section class="sheet"><h2>${esc(nameOf(c))}<small>${esc(about)}</small></h2><dl class="cells">${cellsOf(c).map(([label, value, level]) => `<div><dt>${esc(label)}</dt><dd${level ? ` class="${level}"` : ''}>${esc(value)}</dd></div>`).join('')}</dl></section>`;
     }
     const others = DEMO ? demoCars() : state.recent.slice(0, 10);
     const below = others.length ? pills(others) : '';
@@ -324,20 +317,14 @@
     return `${DEMO ? note('', 'Dit is een voorbeeld. Kies een voorbeeldauto, de RDW is hier niet bereikbaar.') : ''}${card('good', 'GEEL', '<div class="condition">Typ een kenteken</div><div class="minmax">Dan zie je meteen de APK, brandstof en leeftijd.</div>')}${below}`;
   }
 
-  function moreHTML() {
+  function testsHTML() {
     const c = state.car;
-    if (!c || !c.more) return '';
-    const button = `<div class="facts"><button class="fact more-button" data-action="more" aria-expanded="${state.more}"><span class="fact-icon">${ICON.more}</span><span class="fact-text"><b>${state.more ? 'Minder gegevens' : 'Meer gegevens'}</b><small>Staat, motor, maten en meer</small></span>${ICON.chevron}</button></div>`;
-    if (!state.more) return button;
-    const row = ([label, value, level]) => `<div class="row"><span>${esc(label)}</span><span class="${level ? `days ${level}` : 'row-value'}">${esc(value)}</span></div>`;
-    const group = (title, inside) => `<div class="section-title">${title}</div><div class="group list about">${inside}</div>`;
-    const plain = (text) => `<div class="row"><span class="row-value plain">${text}</span></div>`;
-    let tests;
-    if (c.defects && c.defects.length) tests = c.defects.map((t) => `<div class="row test"><b>${shortDate(t.date)}</b><ul>${t.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>`).join('');
-    else if (state.defects === 'failed') tests = '<div class="row"><span class="row-value plain">Dit deel kon ik niet ophalen.</span><button class="again" data-action="defects">Opnieuw</button></div>';
-    else tests = plain(c.defects ? 'Geen gebreken bekend bij de RDW.' : state.defects === 'busy' || state.busy ? 'Even ophalen…' : 'Niet opgehaald.');
-    return `${button}${groupsOf(c).map(([title, rows]) => group(title, rows.map(row).join(''))).join('')}
-      ${DEMO ? '' : `${group('Gebreken bij APK-keuringen', tests)}${c.defects && c.defects.length ? '<p class="section-footer">Dit is bij de keuring gevonden. Het kan daarna gemaakt zijn.</p>' : ''}`}`;
+    if (DEMO || !c || !c.more) return '';
+    let inside;
+    if (c.defects && c.defects.length) inside = `<ul>${c.defects.map((t) => `<li><b>${shortDate(t.date)}</b><span>${t.items.map(esc).join('<br>')}</span></li>`).join('')}</ul>`;
+    else if (state.defects === 'failed') inside = '<p>Niet opgehaald. <button data-action="defects">Opnieuw</button></p>';
+    else inside = `<p>${c.defects ? 'Geen bekend bij de RDW.' : state.defects === 'busy' || state.busy ? 'Even ophalen…' : 'Niet opgehaald.'}</p>`;
+    return `<section class="sheet tests"><h2>Gebreken bij de APK${c.defects && c.defects.length ? '<small>kan daarna gemaakt zijn</small>' : ''}</h2>${inside}</section>`;
   }
 
   function recentHTML() {
@@ -372,7 +359,7 @@
       <main id="scroller" class="scroller"><div class="page"><header class="top">${WORDMARK}<span id="date"></span></header>
         <div data-tab="search" id="tab-search" hidden><form class="plate" id="plate-form" novalidate><span class="plate-nl" aria-hidden="true">${STARS}NL</span>
           <input id="plate" type="text" inputmode="text" enterkeyhint="search" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="14" aria-label="Kenteken" placeholder="XX-999-X"><button type="button" data-action="clear" id="clear" aria-label="Wis het kenteken" hidden><i>${ICON.close}</i></button></form>
-          <div id="answer" style="flex:1;display:flex;flex-direction:column"></div><div id="more"></div><p id="live" role="status" style="position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)"></p></div>
+          <div id="answer" style="flex:1;display:flex;flex-direction:column"></div><div id="tests"></div><p id="live" role="status" style="position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)"></p></div>
         <div data-tab="recent" id="tab-recent" hidden></div><div data-tab="settings" id="tab-settings" hidden></div></div></main>
       <nav class="nav" aria-label="Navigatie">${NAV.map(([id, label, d]) => `<button data-action="tab" data-nav="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg><span>${label}</span></button>`).join('')}</nav>
       <div class="toast" id="toast" role="status"></div>`;
@@ -382,7 +369,7 @@
   function spoken() {
     const { car: c, problem: p, busy } = state;
     if (busy) return '';
-    if (c) { const a = apkOf(c); return `${nameOf(c)}. ${a.number ?? ''} ${a.title}. ${a.text.replace(/<[^>]+>/g, '')} ${warningsOf(c).map((w) => w[1]).join(' ')}`; }
+    if (c) { const a = apkOf(c); return `${nameOf(c)}. ${a.number ?? ''} ${a.title}. ${a.text.replace(/<[^>]+>/g, '')} ${warningsOf(c).join(' ')}`; }
     return p ? p.message : '';
   }
   function render() {
@@ -392,7 +379,7 @@
     const input = $('plate'), show = dashed(state.plate);
     if (input.value !== show) input.value = show;
     $('clear').hidden = !state.plate;
-    if (tab === 'search') { setHTML('answer', answerHTML()); setHTML('more', moreHTML()); setHTML('live', esc(spoken())); }
+    if (tab === 'search') { setHTML('answer', answerHTML()); setHTML('tests', testsHTML()); setHTML('live', esc(spoken())); }
     if (tab === 'recent') setHTML('tab-recent', recentHTML());
     if (tab === 'settings') setHTML('tab-settings', settingsHTML());
     for (const b of document.querySelectorAll('.nav button')) {
@@ -450,7 +437,6 @@
     tab: (el) => showTab(el.dataset.nav),
     look(el) { if (tab !== 'search') showTab('search'); scroller.scrollTop = 0; look(el.dataset.v); },
     retry: () => look(state.plate),
-    more() { state.more = !state.more; LS.set('more', state.more); render(); if (state.more && !state.busy && !(state.car && state.car.defects)) loadDefects(); },
     defects: () => loadDefects(),
     clear() { clearPlate(); render(); $('plate').focus(); },
     remove(el) {
