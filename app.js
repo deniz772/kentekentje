@@ -8,7 +8,7 @@
    Only the plate goes to the RDW. The plates you looked at stay on the phone (localStorage). */
 (function () {
   'use strict';
-  const VERSION = '1.4';
+  const VERSION = '1.5';
   const DEMO = window.KENTEKENTJE_DEMO || null; // set only in the preview build
   const API = 'https://opendata.rdw.nl/resource/';
   const TIMEOUT = 12000;
@@ -25,6 +25,7 @@
     plate: '',                     // what is in the field, without dashes
     car: null,                     // the car on screen
     defects: '',                   // '', 'busy' or 'failed': asking for the defects of this car
+    allTests: false,               // the defects of every test, in place of the details
     busy: false,
     problem: null,                 // { kind, text }: why there is no (new) answer
   };
@@ -156,6 +157,8 @@
     // The name of the fuel only where two fuels give the same kind of number.
     const twice = (label) => engine.filter((e) => e[0] === label).length > 1;
     engine.sort((a, b) => engine.findIndex((e) => e[0] === a[0]) - engine.findIndex((e) => e[0] === b[0]));
+    // Two numbers that belong together share a place; one that is missing takes its half of the label along.
+    const pair = (one, two, a, b, show, after) => (a && b ? [`${one}/${two}`, `${show(a)}/${show(b)}${after}`] : a ? [one, show(a) + after] : [cap(two === 'niet' ? 'trekt ongeremd' : two), b ? show(b) + after : '']);
     const size = [m.lengte, m.breedte, m.hoogte_voertuig];
     return [
       ['WAM-verzekerd', wam, wam === 'Ja' ? 'good' : wam === 'Nee' && warningsOf(c).length ? 'now' : ''],
@@ -169,12 +172,12 @@
       ...engine.map(([label, value, kind]) => [twice(label) ? `${label} ${kind}` : label, value]),
       ['Motor', [unit(m.cilinderinhoud, 'cc'), m.aantal_cilinders && `${m.aantal_cilinders} cil.`].filter(Boolean).join(', ')],
       ['Energielabel', m.zuinigheidsclassificatie],
-      ['Zitplaatsen', m.aantal_zitplaatsen], ['Deuren', m.aantal_deuren],
-      ['Leeg gewicht', unit(m.massa_ledig_voertuig, 'kg')], ['Max. gewicht', unit(m.toegestane_maximum_massa_voertuig, 'kg')],
-      ['Trekken geremd', unit(m.maximum_trekken_massa_geremd, 'kg')], ['Ongeremd', unit(m.maximum_massa_trekken_ongeremd, 'kg')],
+      pair('Zitpl.', 'deuren', m.aantal_zitplaatsen, m.aantal_deuren, String, ''),
+      pair('Leeg', 'max gewicht', m.massa_ledig_voertuig, m.toegestane_maximum_massa_voertuig, number, ' kg'),
+      pair('Trekt geremd', 'niet', m.maximum_trekken_massa_geremd, m.maximum_massa_trekken_ongeremd, number, ' kg'),
       [size[2] ? 'L × b × h in cm' : 'L × b in cm', size[0] && size[1] ? size.filter(Boolean).join('×') : ''],
       ['Catalogusprijs', Number(m.catalogusprijs) > 0 ? `€ ${number(m.catalogusprijs)}` : ''],
-      ['Geëxporteerd', m.export_indicator], ['Taxi', m.taxi_indicator],
+      ['Geëxporteerd', m.export_indicator === 'Ja' && 'Ja', 'soon'], ['Taxi', m.taxi_indicator === 'Ja' && 'Ja', 'soon'], // only when it is so
     ].filter((cell) => cell[1]);
   }
 
@@ -251,7 +254,7 @@
   async function look(plate) {
     const mine = ++run;
     // What the phone still knows shows at once; the RDW's answer replaces it.
-    Object.assign(state, { plate, car: state.recent.find((c) => c.plate === plate) || null, busy: true, problem: null, defects: '' });
+    Object.assign(state, { plate, car: state.recent.find((c) => c.plate === plate) || null, busy: true, problem: null, defects: '', allTests: false });
     render();
     try {
       const car = await getCar(plate);
@@ -270,7 +273,7 @@
     render();
     if (state.car && !state.problem) loadDefects();
   }
-  function clearPlate() { run++; Object.assign(state, { plate: '', car: null, busy: false, problem: null, defects: '' }); }
+  function clearPlate() { run++; Object.assign(state, { plate: '', car: null, busy: false, problem: null, defects: '', allTests: false }); }
 
   // ---------------------------------------------------------------- icons
   const icon = (d, w = 1.9) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -305,9 +308,9 @@
         ${p ? note('', `${p.kind === 'offline' ? 'Je bent offline.' : 'De RDW is nu niet bereikbaar.'} Dit is van ${format(new Date(c.at || 0), { day: 'numeric', month: 'long' })}.`, retry) : ''}
         ${card(a.mood, coloured(c), `${d ? `<div class="big-number ${d > 2 ? `d${Math.min(d, 5)}` : ''}">${a.number}</div>` : ''}<div class="apk-text"><div class="condition">${a.title}</div><div class="minmax">${a.text}</div></div>`)}
         ${a.note ? note(a.level, a.note) : ''}
-        <section class="sheet"><h2>${esc(nameOf(c))}<small>${esc(about)}</small></h2><dl class="cells">${cellsOf(c).map(([label, value, level]) => `<div><dt>${esc(label)}</dt><dd${level ? ` class="${level}"` : ''}>${esc(value)}</dd></div>`).join('')}</dl></section>`;
+        ${state.allTests ? '' : `<section class="sheet"><h2>${esc(nameOf(c))}<small>${esc(about)}</small></h2><dl class="cells">${cellsOf(c).map(([label, value, level]) => `<div><dt>${esc(label)}</dt><dd${level ? ` class="${level}"` : ''}>${esc(value)}</dd></div>`).join('')}</dl></section>`}`;
     }
-    const others = DEMO ? demoCars() : state.recent.slice(0, 9);
+    const others = DEMO ? demoCars() : state.recent.slice(0, room.cars);
     const below = others.length ? pills(others) : '';
     if (busy) return `<div class="busy">${card('calm', 'GEEL', '<div class="apk-text"><div class="condition">Even zoeken</div><div class="minmax">Ik vraag het aan de RDW.</div></div>')}</div>${below}`;
     if (p) {
@@ -321,10 +324,14 @@
     const c = state.car;
     if (DEMO || !c || !c.more) return '';
     let inside;
-    if (c.defects && c.defects.length) inside = `<ul>${c.defects.map((t) => `<li><b>${shortDate(t.date)}</b><span>${t.items.map(esc).join('<br>')}</span></li>`).join('')}</ul>`;
+    if (c.defects && c.defects.length) {
+      const shown = state.allTests ? c.defects : c.defects.slice(0, room.tests), left = c.defects.length - shown.length;
+      inside = `${shown.map((t) => `<p><b>${shortDate(t.date)}</b> ${t.items.map(esc).join(' · ')}</p>`).join('')}${state.allTests ? '<button data-action="tests">Terug naar de gegevens</button>'
+        : left ? `<button data-action="tests">${shown.length ? `Nog ${left} ${left === 1 ? 'keuring' : 'keuringen'}` : `Bekijk ${left} ${left === 1 ? 'keuring' : 'keuringen'}`}</button>` : ''}`;
+    }
     else if (state.defects === 'failed') inside = '<p>Niet opgehaald. <button data-action="defects">Opnieuw</button></p>';
     else inside = `<p>${c.defects ? 'Geen bekend bij de RDW.' : state.defects === 'busy' || state.busy ? 'Even ophalen…' : 'Niet opgehaald.'}</p>`;
-    return `<section class="sheet tests"><h2>Gebreken bij de APK${c.defects && c.defects.length ? '<small>kan daarna gemaakt zijn</small>' : ''}</h2>${inside}</section>`;
+    return `<section class="sheet tests"><h2>Gebreken bij de APK${c.defects && c.defects.length && (state.allTests || room.tests) ? '<small>kan daarna gemaakt zijn</small>' : ''}</h2>${inside}</section>`;
   }
 
   function recentHTML() {
@@ -372,6 +379,22 @@
     if (c) { const a = apkOf(c); return `${nameOf(c)}. ${a.number ?? ''} ${a.title}. ${a.text.replace(/<[^>]+>/g, '')} ${warningsOf(c).join(' ')}`; }
     return p ? p.message : '';
   }
+  /** The search tab should not need scrolling: first the text gets a little smaller, then the oldest tests
+      go behind a button, and on the start screen the cars you looked at longest ago stay away. */
+  const room = { tests: Infinity, cars: 9 };
+  function fitAnswer() {
+    const page = document.querySelector('.page'), draw = () => { setHTML('answer', answerHTML()); setHTML('tests', testsHTML()); };
+    const tooLong = () => scroller.scrollHeight > scroller.clientHeight + 1;
+    Object.assign(room, { tests: Infinity, cars: 9 });
+    page.classList.remove('tight', 'tighter');
+    scroller.classList.remove('fits');
+    draw();
+    if (tooLong()) page.classList.add('tight');
+    if (tooLong()) page.classList.add('tighter');
+    if (tooLong() && state.car && !state.allTests) for (room.tests = (state.car.defects || []).length; tooLong() && room.tests > 0;) { room.tests--; draw(); }
+    if (!state.car) while (tooLong() && room.cars > 0) { room.cars -= 3; draw(); }
+    scroller.classList.toggle('fits', !tooLong());
+  }
   function render() {
     document.querySelector('.page').classList.toggle('fit', tab === 'search');
     for (const s of document.querySelectorAll('[data-tab]')) s.hidden = s.dataset.tab !== tab;
@@ -379,7 +402,7 @@
     const input = $('plate'), show = dashed(state.plate);
     if (input.value !== show) input.value = show;
     $('clear').hidden = !state.plate;
-    if (tab === 'search') { setHTML('answer', answerHTML()); setHTML('tests', testsHTML()); setHTML('live', esc(spoken())); }
+    if (tab === 'search') { setHTML('live', esc(spoken())); fitAnswer(); } else scroller.classList.remove('fits');
     if (tab === 'recent') setHTML('tab-recent', recentHTML());
     if (tab === 'settings') setHTML('tab-settings', settingsHTML());
     for (const b of document.querySelectorAll('.nav button')) {
@@ -420,6 +443,7 @@
     root.style.setProperty('--cut', `${cut}px`);
     if (cut > 0 && long > 740) root.style.setProperty('--safe-bottom', '34px'); else root.style.removeProperty('--safe-bottom');
     document.querySelector('.page').classList.toggle('small', visible < 740);
+    if (tab === 'search' && $('answer').firstChild) fitAnswer();
   }
 
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -438,6 +462,7 @@
     look(el) { if (tab !== 'search') showTab('search'); scroller.scrollTop = 0; look(el.dataset.v); },
     retry: () => look(state.plate),
     defects: () => loadDefects(),
+    tests() { state.allTests = !state.allTests; scroller.scrollTop = 0; render(); },
     clear() { clearPlate(); render(); $('plate').focus(); },
     remove(el) {
       const old = state.recent;
@@ -491,6 +516,7 @@
   window.addEventListener('online', () => { if (state.problem && state.problem.kind === 'offline' && state.plate.length === 6) look(state.plate); });
   window.addEventListener('resize', fitScreen);
   window.addEventListener('pageshow', fitScreen);
+  if (document.fonts) document.fonts.ready.then(fitScreen);
   for (const ms of [300, 1200]) setTimeout(fitScreen, ms); // iOS settles the size shortly after launch
   systemDark.addEventListener('change', applyTheme);
   if (DEMO) new MutationObserver(applyTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

@@ -221,11 +221,20 @@ a { color: var(--accent); text-decoration: none; }
 .cells dd:is(.good, .soon, .now) { width: max-content; max-width: 100%; margin-left: -1px; padding: 0 8px; border-radius: 9px; font-size: 13px; }
 .cells .good { background: var(--good-bg); color: var(--good); } .cells .soon { background: var(--soon-bg); color: var(--soon); } .cells .now { background: var(--now-bg); color: var(--now); }
 .tests h2 { margin-bottom: 3px; }
-.tests p { margin: 0; font-size: 13px; color: var(--secondary); }
-.tests button { min-height: 44px; margin: -14px 0; padding: 0 8px; color: var(--accent); font-weight: 600; }
-.tests ul { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 17px; }
-.tests li { display: flex; gap: 10px; } .tests li + li { margin-top: 4px; }
-.tests li b { flex: none; width: 78px; font-weight: 600; } .tests li span { min-width: 0; color: var(--secondary); }
+.tests p { margin: 0; font-size: 13px; line-height: 17px; color: var(--secondary); }
+.tests p + p { margin-top: 4px; }
+.tests p b { margin-right: 3px; font-weight: 600; color: var(--text); }
+.tests button { position: relative; min-height: 30px; margin: 0 0 -7px; color: var(--accent); font-size: 14px; font-weight: 600; }
+.tests button::after { content: ""; position: absolute; inset: -7px -12px; }
+
+/* When it does not fit: see fitAnswer(). */
+.scroller.fits { overflow-y: hidden; }
+.tight .cells { row-gap: 5px; } .tight .sheet { padding-block: 8px; margin-top: 7px; } .tight .sheet h2 { margin-bottom: 3px; }
+.tight .tests p { font-size: 12.5px; line-height: 15.5px; } .tight .tests p + p { margin-top: 2px; }
+.tighter .plate { height: 54px; margin-top: -4px; } .tighter .plate input { font-size: 28px; }
+.tighter .now-card.compact { min-height: 72px; margin-top: 8px; --m: 58px; }
+.tighter .cells { row-gap: 3px; } .tighter .cells dt { font-size: 11.5px; line-height: 14px; } .tighter .cells dd { font-size: 13px; line-height: 16px; }
+.tighter .tests p { font-size: 12px; line-height: 15px; }
 
 /* ---------- Dark blue, as the strip on the plate: the bars and the APK ---------- */
 
