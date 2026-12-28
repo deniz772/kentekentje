@@ -227,6 +227,10 @@ a { color: var(--accent); text-decoration: none; }
 .tests button { position: relative; min-height: 30px; margin: 0 0 -7px; color: var(--accent); font-size: 14px; font-weight: 600; }
 .tests button::after { content: ""; position: absolute; inset: -7px -12px; }
 
+/* The settings on a small iPhone */
+.small #tab-settings .page-head { margin: 8px 2px 6px; min-height: 30px; } .small #tab-settings .row { min-height: 38px; padding-block: 6px; font-size: 16px; }
+.small #tab-settings .section-title { margin-top: 8px; } .small #tab-settings .segment button { padding: 6px 0; } .small #tab-settings .section-footer { margin-top: 5px; font-size: 12.5px; }
+
 /* When it does not fit: see fitAnswer(). */
 .scroller.fits { overflow-y: hidden; }
 .tight .cells { row-gap: 5px; } .tight .sheet { padding-block: 8px; margin-top: 7px; } .tight .sheet h2 { margin-bottom: 3px; }

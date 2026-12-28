@@ -9,6 +9,7 @@ Gewone statische bestanden: geen server, geen sleutel, geen bouwstap. Zet de inh
 | `index.html` | de pagina |
 | `style.css` | kleuren en vormen |
 | `figures.js` | het autootje |
+| `english.js` | de woorden en APK-gebreken van de RDW in het Engels |
 | `app.js` | de app en de vragen aan de RDW |
 | `sw.js` | opent de app ook zonder internet; verhoog `CACHE` bij een nieuwe versie |
 | `manifest.webmanifest`, `*.png` | voor het beginscherm |

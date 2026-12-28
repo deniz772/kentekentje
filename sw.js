@@ -1,7 +1,7 @@
 /* kentekentje: opens without internet. The app's own files come from the network when that is quick, or else
    from the copy on the phone. Requests to the RDW are never kept here: app.js decides what to show. */
-const CACHE = 'kentekentje-1.5';
-const FILES = ['./', 'style.css', 'figures.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png',
+const CACHE = 'kentekentje-1.6';
+const FILES = ['./', 'style.css', 'figures.js', 'english.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png',
   'google-sans-400.woff', 'google-sans-500.woff', 'google-sans-600.woff', 'google-sans-700.woff'];
 
 self.addEventListener('install', (e) => {
