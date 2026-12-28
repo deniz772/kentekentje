@@ -8,7 +8,7 @@
    Only the plate goes to the RDW. The plates you looked at stay on the phone (localStorage). */
 (function () {
   'use strict';
-  const VERSION = '1.3';
+  const VERSION = '1.4';
   const DEMO = window.KENTEKENTJE_DEMO || null; // set only in the preview build
   const API = 'https://opendata.rdw.nl/resource/';
   const TIMEOUT = 12000;
@@ -289,7 +289,7 @@
 
   // ---------------------------------------------------------------- the tabs
   const coloured = (c) => c.colour || 'GRIJS';
-  const card = (mood, colour, inside, kind = '') => `<section class="now-card ${kind}" data-mood="${mood}"><div class="mascot">${figure(mood, colour, true)}</div>${inside}</section>`;
+  const card = (mood, colour, inside) => `<section class="now-card compact" data-mood="${mood}"><div class="mascot">${figure(mood, colour, true)}</div>${inside}</section>`;
   const note = (level, text, more = '') => `<div class="note ${level}">${level ? ICON.warning : ICON.info}<span>${esc(text)}</span>${more}</div>`;
   const retry = '<button data-action="retry">Opnieuw</button>';
   const pills = (cars) => `<div class="pills">${cars.map((c) => { const a = apkOf(c); return `<button class="pill" data-action="look" data-v="${esc(c.plate)}"><small class="${a.level}">${a.chip === 'geen APK nodig' ? 'geen APK' : a.chip}</small>${figure(a.mood, coloured(c))}<b>${esc(dashed(c.plate))}</b></button>`; }).join('')}</div>`;
@@ -303,18 +303,18 @@
       const about = [c.type, c.colour.toLowerCase(), (m.inrichting || '').toLowerCase()].filter(Boolean).join(', ');
       return `${DEMO ? note('', 'Voorbeeld met verzonnen gegevens, niet van de RDW.') : ''}
         ${p ? note('', `${p.kind === 'offline' ? 'Je bent offline.' : 'De RDW is nu niet bereikbaar.'} Dit is van ${format(new Date(c.at || 0), { day: 'numeric', month: 'long' })}.`, retry) : ''}
-        ${card(a.mood, coloured(c), `${d ? `<div class="big-number ${d > 2 ? `d${Math.min(d, 5)}` : ''}">${a.number}</div>` : ''}<div class="apk-text"><div class="condition">${a.title}</div><div class="minmax">${a.text}</div></div>`, 'compact')}
+        ${card(a.mood, coloured(c), `${d ? `<div class="big-number ${d > 2 ? `d${Math.min(d, 5)}` : ''}">${a.number}</div>` : ''}<div class="apk-text"><div class="condition">${a.title}</div><div class="minmax">${a.text}</div></div>`)}
         ${a.note ? note(a.level, a.note) : ''}
         <section class="sheet"><h2>${esc(nameOf(c))}<small>${esc(about)}</small></h2><dl class="cells">${cellsOf(c).map(([label, value, level]) => `<div><dt>${esc(label)}</dt><dd${level ? ` class="${level}"` : ''}>${esc(value)}</dd></div>`).join('')}</dl></section>`;
     }
-    const others = DEMO ? demoCars() : state.recent.slice(0, 10);
+    const others = DEMO ? demoCars() : state.recent.slice(0, 9);
     const below = others.length ? pills(others) : '';
-    if (busy) return `<div class="busy" style="flex:1;display:flex;flex-direction:column">${card('calm', 'GEEL', '<div class="condition">Even zoeken</div><div class="minmax">Ik vraag het aan de RDW.</div>')}</div>${below}`;
+    if (busy) return `<div class="busy">${card('calm', 'GEEL', '<div class="apk-text"><div class="condition">Even zoeken</div><div class="minmax">Ik vraag het aan de RDW.</div></div>')}</div>${below}`;
     if (p) {
       const title = { missing: 'Niet gevonden', offline: 'Geen internet', demo: 'Alleen een voorbeeld', short: 'Nog niet compleet' }[p.kind] || 'Dat lukte niet';
-      return card(p.kind === 'missing' ? 'empty' : p.kind === 'api' ? 'now' : 'calm', p.kind === 'missing' ? 'GRIJS' : 'GEEL', `<div class="condition">${title}</div><div class="minmax">${esc(p.message)}</div>${p.kind === 'api' || p.kind === 'offline' ? '<button class="primary-button" data-action="retry">Opnieuw</button>' : ''}`) + below;
+      return card(p.kind === 'missing' ? 'empty' : p.kind === 'api' ? 'now' : 'calm', p.kind === 'missing' ? 'GRIJS' : 'GEEL', `<div class="apk-text"><div class="condition">${title}</div><div class="minmax">${esc(p.message)}</div>${p.kind === 'api' || p.kind === 'offline' ? '<button class="primary-button" data-action="retry">Opnieuw</button>' : ''}</div>`) + below;
     }
-    return `${DEMO ? note('', 'Dit is een voorbeeld. Kies een voorbeeldauto, de RDW is hier niet bereikbaar.') : ''}${card('good', 'GEEL', '<div class="condition">Typ een kenteken</div><div class="minmax">Dan zie je meteen de APK, brandstof en leeftijd.</div>')}${below}`;
+    return `${DEMO ? note('', 'Dit is een voorbeeld. Kies een voorbeeldauto, de RDW is hier niet bereikbaar.') : ''}${card('good', 'GEEL', '<div class="apk-text"><div class="condition">Typ een kenteken</div><div class="minmax">Dan zie je meteen de APK en alle gegevens.</div></div>')}${below}`;
   }
 
   function testsHTML() {
