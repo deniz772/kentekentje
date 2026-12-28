@@ -206,6 +206,18 @@ a { color: var(--accent); text-decoration: none; }
 .small .fact { min-height: 50px; padding-inline: 20px; }
 @media (max-width: 350px) { .plate input { font-size: 28px; } .small .plate input { font-size: 27px; } .now-card, .small .now-card { --m: 104px; } }
 
+/* ---------- Meer gegevens ---------- */
+
+.more-button .chevron { flex: none; width: 9px; color: var(--tertiary); transform: rotate(90deg); transition: transform .2s; }
+.more-button[aria-expanded="true"] .chevron { transform: rotate(-90deg); }
+#more .row > span:first-child { min-width: 0; }
+#more .row-value { font-weight: 600; color: var(--text); }
+#more .row-value.plain { font-weight: 400; color: var(--secondary); text-align: left; }
+#more .section-title { margin-top: 16px; }
+.again { flex: none; min-height: 44px; margin: -10px 0; color: var(--accent); font-weight: 600; }
+.row.test { display: block; }
+.row.test ul { margin: 2px 0 0; padding-left: 18px; font-size: 15px; color: var(--secondary); }
+
 /* ---------- Dark blue, as the strip on the plate: the bars and the APK ---------- */
 
 .top { background: var(--plate-blue); color: #fff; }
